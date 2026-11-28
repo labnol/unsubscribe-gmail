@@ -1,6 +1,8 @@
 const LABEL_NAME = 'Unsubscribe';
 // Stop before Apps Script's 6-minute limit; the next run picks up the threads still labeled.
 const FIVE_MINUTES_MS = 5 * 60 * 1000;
+const SINGLE_EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+const MAX_SUBJECT = 100;
 
 // mailto:list@example.com?subject=unsubscribe&body=... (Apps Script has no URL class to parse it)
 const unsubscribeByEmail = (mailto) => {
@@ -12,7 +14,11 @@ const unsubscribeByEmail = (mailto) => {
       .map((pair) => pair.split('=').map(decodeURIComponent)),
   );
   const to = decodeURIComponent(address);
-  GmailApp.sendEmail(to, params.subject || 'Unsubscribe', params.body || 'Unsubscribe');
+  // The sender writes this header, so allow one recipient and a fixed body; otherwise a
+  // labeled email could make you send its text to anyone.
+  if (!SINGLE_EMAIL.test(to)) return `Skipped unsafe unsubscribe address: ${to}`;
+  const subject = (params.subject || 'Unsubscribe').replace(/\s+/g, ' ').slice(0, MAX_SUBJECT);
+  GmailApp.sendEmail(to, subject, 'Unsubscribe');
   return `Unsubscribe email sent to ${to}`;
 };
 
